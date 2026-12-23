@@ -18,3 +18,33 @@ for row in sorted(records, key=lambda row: tuple(map(int, row["시간"].split(":
     bar = "■" * max(0, int(temperature - 45))
     alert = " 경보" if temperature > 58 else ""
     print(f'{row["시간"]} {row["온도"]}도 {bar}{alert}')
+
+from pathlib import Path
+from html import escape
+
+ordered = sorted(records, key=lambda row: tuple(map(int, row["시간"].split(":"))))
+cards = [
+    ("기록 수", f"{len(records)}건"),
+    ("평균 온도", f"{sum(temps) / len(temps):.1f}도"),
+    ("최고 온도", f'{highest["온도"]}도 ({highest["시간"]})'),
+    ("경보 수", f"{sum(t > 58 for t in temps)}회"),
+]
+card_html = "".join(f'<article><small>{label}</small><strong>{escape(value)}</strong></article>' for label, value in cards)
+bars = []
+rows = []
+scale = max(65, max(temps))
+for row in ordered:
+    time = escape(row["시간"])
+    temp = float(row["온도"])
+    status = "경보" if temp > 58 else "정상"
+    color = "alert" if temp > 58 else ""
+    bars.append(f'<div class="bar-item"><span>{temp:.1f}°</span><div class="track"><div class="bar {color}" style="height:{max(0, temp / scale * 100):.2f}%"></div></div><small>{time}</small></div>')
+    rows.append(f'<tr><td>{time}</td><td>{temp:.1f}°C</td><td class="{color}">{status}</td></tr>')
+
+report = """<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리 공장 온도 관제판</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff6ff;color:#172554;font:16px system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:32px 20px}h1{color:#1d4ed8}h2{font-size:20px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}article,section{background:white;border:1px solid #dbeafe;border-radius:14px;padding:20px;margin-bottom:18px}article strong{display:block;font-size:24px;margin-top:10px}small{color:#475569}.chart{display:flex;gap:12px;overflow-x:auto;padding:10px 0}.bar-item{flex:1;min-width:48px;text-align:center}.track{height:220px;display:flex;align-items:flex-end;justify-content:center;background:#f8fafc;margin:6px 0}.bar{width:70%;background:#2563eb;border-radius:5px 5px 0 0}.bar.alert{background:#dc2626}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:12px;border-bottom:1px solid #dbeafe}th{background:#eff6ff}td.alert{color:#dc2626;font-weight:bold}
+</style></head><body><main><h1>우리 공장 온도 관제판</h1><div class="cards">""" + card_html + """</div><section><h2>시간별 온도</h2><p>빨간색: 58도 초과 경보</p><div class="chart">""" + "".join(bars) + """</div></section><section><h2>전체 기록</h2><table><thead><tr><th>시간</th><th>온도</th><th>상태</th></tr></thead><tbody>""" + "".join(rows) + """</tbody></table></section></main></body></html>"""
+Path(__file__).with_name("report.html").write_text(report, encoding="utf-8")
